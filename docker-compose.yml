@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:latest
+    container_name: postgres
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+  migrations:
+    image: ghcr.io/amacneil/dbmate:latest
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=${DBMATE_CONNECTION}
+    volumes:
+      - ./db/migrations:/db/migrations:ro
+    command: ["--no-dump-schema", "up"]
+  api:
+    build:
+      context: .
+      dockerfile: ./src/Soue.Payment.Api/Dockerfile
+    container_name: soue_payment_api
+    env_file:
+      - .env
+    ports:
+      - "5000:8080"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
